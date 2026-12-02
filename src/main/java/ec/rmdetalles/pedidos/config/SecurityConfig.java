@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll().requestMatchers("/actuator/health","/actuator/health/**").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/v1/solicitudes/*/convertir").hasAuthority("PEDIDOS_ESTADO_CAMBIAR")
                 .requestMatchers(HttpMethod.PUT,"/api/v1/pedidos/*/estado").hasAuthority("PEDIDOS_ESTADO_CAMBIAR")
+                .requestMatchers("/api/v1/mis-solicitudes", "/api/v1/mis-solicitudes/**").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/**").hasAuthority("PEDIDOS_CONSULTAR")
                 .requestMatchers(HttpMethod.POST,"/api/v1/solicitudes").hasAuthority("PEDIDOS_GESTIONAR")
                 .requestMatchers(HttpMethod.PUT,"/api/v1/solicitudes/*").hasAuthority("PEDIDOS_GESTIONAR")

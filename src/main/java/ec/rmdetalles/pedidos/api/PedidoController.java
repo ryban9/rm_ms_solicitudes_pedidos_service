@@ -43,8 +43,14 @@ public class PedidoController {
     @GetMapping("/pedidos")
     public List<PedidoResponse> pedidos() { return service.listarPedidos(); }
 
+    @GetMapping("/pedidos/tablero/columnas")
+    public List<ColumnaPedidoResponse> columnasTablero() { return service.columnasTablero(); }
+
     @GetMapping("/pedidos/{id}")
     public PedidoResponse obtenerPedido(@PathVariable UUID id) { return service.obtenerPedido(id); }
+
+    @GetMapping("/pedidos/{id}/transiciones")
+    public List<DestinoPedidoResponse> destinosPermitidos(@PathVariable UUID id) { return service.destinosPermitidos(id); }
 
     @PutMapping("/pedidos/{id}/estado")
     public PedidoResponse cambiarEstado(@PathVariable UUID id, @Valid @RequestBody CambiarEstadoRequest request) {

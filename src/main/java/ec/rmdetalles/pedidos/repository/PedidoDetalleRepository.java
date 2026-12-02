@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public interface PedidoDetalleRepository extends JpaRepository<PedidoDetalle, UUID> {
     List<PedidoDetalle> findByNegocioIdAndPedidoIdOrderByIdAsc(UUID negocioId, UUID pedidoId);
+    List<PedidoDetalle> findByNegocioIdAndPedidoIdOrderByIdAsc(UUID negocioId, UUID pedidoId,org.springframework.data.domain.Pageable pagina);
     @Modifying
     @Query("delete from PedidoDetalle d where d.negocioId = :negocioId and d.pedidoId = :pedidoId")
     void eliminarPorPedido(@Param("negocioId") UUID negocioId, @Param("pedidoId") UUID pedidoId);

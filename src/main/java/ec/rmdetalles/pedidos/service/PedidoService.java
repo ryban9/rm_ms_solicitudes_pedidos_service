@@ -1,6 +1,8 @@
 package ec.rmdetalles.pedidos.service;
 
 import ec.rmdetalles.pedidos.api.DetalleSolicitudRequest;
+import ec.rmdetalles.pedidos.api.DestinoPedidoResponse;
+import ec.rmdetalles.pedidos.api.ColumnaPedidoResponse;
 import ec.rmdetalles.pedidos.api.HistorialEstadoResponse;
 import ec.rmdetalles.pedidos.api.PedidoDetalleResponse;
 import ec.rmdetalles.pedidos.api.PedidoResponse;
@@ -53,14 +55,22 @@ public class PedidoService {
     }
 
     public PedidoResponse crearSolicitud(SolicitudRequest request) {
+        return crearSolicitud(request, usuarioActual());
+    }
+
+    public PedidoResponse crearSolicitudCliente(SolicitudRequest request) {
+        return crearSolicitud(request, null);
+    }
+
+    private PedidoResponse crearSolicitud(SolicitudRequest request, UUID registradoPor) {
         UUID negocioId=NegocioContext.getRequired();
         Cliente cliente=resolverCliente(request.clienteId(), negocioId);
         EstadoPedido inicial=estadoInicial(negocioId);
-        Pedido pedido=pedidos.save(new Pedido(negocios.getReferenceById(negocioId), cliente, usuarioActual(),
+        Pedido pedido=pedidos.save(new Pedido(negocios.getReferenceById(negocioId), cliente, registradoPor,
                 inicial.getCodigo(), request.fechaSolicitada(), limpiar(request.detallePersonalizacion()),
                 limpiar(request.observaciones())));
         guardarDetalles(pedido, request.detalles(), negocioId);
-        historial.save(new HistorialEstadoPedido(negocioId, pedido.getId(), null, inicial.getCodigo(), usuarioActual(), "Solicitud registrada"));
+        historial.save(new HistorialEstadoPedido(negocioId, pedido.getId(), null, inicial.getCodigo(), registradoPor, "Solicitud registrada"));
         return toResponse(pedido);
     }
 
@@ -112,6 +122,27 @@ public class PedidoService {
                 .filter(p -> !p.getEstadoCodigo().equals(inicial))
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró el pedido."));
         return toResponse(pedido);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DestinoPedidoResponse> destinosPermitidos(UUID id) {
+        UUID negocioId = NegocioContext.getRequired();
+        PedidoResponse pedido = obtenerPedido(id);
+        return transiciones.findByNegocioIdAndEstadoOrigenAndActivoTrue(negocioId, pedido.estadoCodigo())
+                .stream()
+                .map(t -> estados.findByNegocioIdAndCodigoAndActivoTrue(negocioId, t.getEstadoDestino()).orElse(null))
+                .filter(e -> e != null && !e.getCodigo().equals(pedido.estadoCodigo()))
+                .sorted((a, b) -> Short.compare(a.getOrden(), b.getOrden()))
+                .map(e -> new DestinoPedidoResponse(e.getCodigo(), e.getNombre()))
+                .distinct().toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ColumnaPedidoResponse> columnasTablero() {
+        return estados.findByNegocioIdAndActivoTrueOrderByOrdenAsc(NegocioContext.getRequired()).stream()
+                .filter(e -> !e.isInicial())
+                .map(e -> new ColumnaPedidoResponse(e.getCodigo(), e.getNombre(), e.getOrden(), e.isFinalizado()))
+                .toList();
     }
 
     public PedidoResponse cambiarEstado(UUID id, String codigoDestino, String comentario) {
@@ -184,6 +215,15 @@ public class PedidoService {
         List<HistorialEstadoResponse> historialResponse=historial.findByNegocioIdAndPedidoIdOrderByCreadoEnAsc(negocioId,pedido.getId())
                 .stream().map(HistorialEstadoResponse::from).toList();
         return PedidoResponse.from(pedido,estado,detallesResponse,historialResponse);
+    }
+    @Transactional(readOnly=true)
+    public PedidoResponse resumen(UUID id){
+        UUID negocio=NegocioContext.getRequired();
+        Pedido pedido=pedidos.findByIdAndNegocio_Id(id,negocio).orElseThrow(()->new ResourceNotFoundException("No se encontró el pedido."));
+        EstadoPedido estado=estados.findByNegocioIdAndCodigoAndActivoTrue(negocio,pedido.getEstadoCodigo()).orElseThrow();
+        var preview=detalles.findByNegocioIdAndPedidoIdOrderByIdAsc(negocio,id,org.springframework.data.domain.PageRequest.of(0,2))
+                .stream().map(PedidoDetalleResponse::from).toList();
+        return PedidoResponse.from(pedido,estado,preview,List.of());
     }
     private String limpiar(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 }

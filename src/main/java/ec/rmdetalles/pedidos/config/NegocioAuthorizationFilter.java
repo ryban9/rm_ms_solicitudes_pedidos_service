@@ -47,6 +47,10 @@ public class NegocioAuthorizationFilter extends OncePerRequestFilter {
                 UUID usuarioId;
                 try { usuarioId=UUID.fromString(jwt.getToken().getSubject()); }
                 catch (RuntimeException ex) { error(response,401,"El identificador del usuario no es válido."); return; }
+                if (path.equals("/api/v1/mis-solicitudes") || path.startsWith("/api/v1/mis-solicitudes/")) {
+                    chain.doFilter(request,response);
+                    return;
+                }
                 List<AccesoNegocioProjection> filas=accesos.buscarAcceso(usuarioId,codigo);
                 if (filas.isEmpty()) { error(response,403,"El usuario no tiene acceso a este negocio."); return; }
                 Set<GrantedAuthority> authorities=new LinkedHashSet<>();
